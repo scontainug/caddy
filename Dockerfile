@@ -1,4 +1,4 @@
-ARG SCONE_VERSION=6.0.2
+ARG SCONE_VERSION
 FROM registry.scontain.com/scone.cloud/scone-alpine-pkgs:${SCONE_VERSION} AS packages
 
 FROM alpine AS builder-wrk
@@ -9,15 +9,20 @@ RUN apk add gcc musl-dev make git openssl-dev  zlib-dev && \
 
 FROM ghcr.io/scontain/golang:1-alpine AS builder
 
-RUN apk add git gcc musl-dev && \
+RUN apk add git gcc musl-dev bash gettext && \
     cd / && git clone --depth 1 -b v2.10.2 "https://github.com/caddyserver/caddy.git" && \
     cd caddy && \
     cd cmd/caddy && go build && \
     cp caddy caddy.native
 
-COPY --from=packages /packages/scone-cli.apk /packages/
+COPY --from=packages /scone-common.apk /packages/
+COPY --from=packages /scone-libc.apk /packages/
+COPY --from=packages /scone-cli.apk /packages/
 
-RUN apk add --allow-untrusted --no-network /packages/scone-cli.apk 
+RUN apk add --allow-untrusted --no-network \
+        /packages/scone-common.apk \
+        /packages/scone-libc.apk \
+        /packages/scone-cli.apk
 
 RUN mkdir /binary-fs-dir && \
     # create binaryfs lib. include caddy to have some files to serve; host-path will contain tls certs
