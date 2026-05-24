@@ -9,7 +9,7 @@ RUN apk add gcc musl-dev make git openssl-dev  zlib-dev && \
 
 FROM ghcr.io/scontain/golang:1-alpine AS builder
 
-RUN apk add git gcc musl-dev bash gettext && \
+RUN apk add git gcc musl-dev bash gettext openssl && \
     cd / && git clone --depth 1 -b v2.10.2 "https://github.com/caddyserver/caddy.git" && \
     cd caddy && \
     cd cmd/caddy && go build && \
@@ -31,9 +31,10 @@ RUN mkdir /binary-fs-dir && \
 	--include "/caddy/*" \
         --host-path "/root/.local/share/caddy/" && \
     cd /binary-fs-dir && \
+    openssl genrsa -3 -out "identity.pem" 3072 && \
     gcc /binary-fs-dir/binary_fs_blob.s ./libbinary_fs_template.a -shared -o /libbinaryfs.so && \
     mv /libbinaryfs.so /usr/lib && \
-    scone-signer sign --sconify --extensions libbinaryfs.so --heap 2g --syslibs 1 --dlopen 0 /caddy/cmd/caddy/caddy
+    scone-signer sign --sconify --production --key=identity.pem --extensions libbinaryfs.so --heap 2g --syslibs 1 --dlopen 0 /caddy/cmd/caddy/caddy
 
 FROM alpine
 COPY --from=builder /caddy/cmd/caddy/caddy /caddy
